@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>家計簿</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif; background: #f7f8fc; }
+
+.app { max-width: 390px; margin: 0 auto; padding-bottom: 80px; }
+
+.header { background: #06C755; padding: 14px 16px 12px; }
+.header-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.header-title { color: #fff; font-size: 17px; font-weight: 500; letter-spacing: 0.01em; }
+.month-nav { display: flex; align-items: center; gap: 10px; }
+.month-btn { background: rgba(255,255,255,0.2); border: none; color: #fff; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; }
+.month-label { color: #fff; font-size: 14px; font-weight: 500; min-width: 80px; text-align: center; }
+
+.summary-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.sum-card { background: rgba(255,255,255,0.18); border-radius: 10px; padding: 8px 10px; text-align: center; }
+.sum-label { color: rgba(255,255,255,0.85); font-size: 10px; margin-bottom: 2px; }
+.sum-value { color: #fff; font-size: 14px; font-weight: 500; font-family: monospace; }
+.sum-value.neg { color: #FFD6D6; }
+.sum-value.pos { color: #D6FFE8; }
+
+.tabs { display: flex; background: #fff; border-bottom: 0.5px solid #e0e0e0; }
+.tab { flex: 1; padding: 10px 4px; text-align: center; font-size: 12px; color: #888; cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; }
+.tab.active { color: #06C755; border-bottom-color: #06C755; font-weight: 500; }
+
+.panel { display: none; padding: 14px 14px 0; }
+.panel.active { display: block; }
+
+.section-title { font-size: 12px; color: #aaa; font-weight: 500; margin-bottom: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
+
+.cat-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 14px; }
+.cat-tile { border-radius: 10px; padding: 8px 4px; text-align: center; cursor: pointer; border: 1.5px solid transparent; transition: all 0.12s; }
+.cat-tile.selected { border-color: #06C755; }
+.cat-tile .cat-icon { font-size: 20px; display: block; margin-bottom: 2px; }
+.cat-tile .cat-name { font-size: 9px; color: #888; display: block; line-height: 1.2; }
+.cat-tile.selected .cat-name { color: #06C755; font-weight: 500; }
+
+.ct-transport { background: #E8F4FF; }
+.ct-social    { background: #FFF0E8; }
+.ct-fun       { background: #F0E8FF; }
+.ct-food      { background: #E8FFE8; }
+.ct-essential { background: #FFFAE8; }
+
+.field-row { margin-bottom: 12px; }
+.field-label { font-size: 12px; color: #888; margin-bottom: 5px; }
+.amount-wrap { position: relative; }
+.amount-wrap input { width: 100%; padding: 9px 12px 9px 36px; border: 0.5px solid #ccc; border-radius: 8px; font-size: 18px; font-family: monospace; color: #1a1a1a; background: #fff; }
+.yen-sign { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #aaa; font-size: 16px; }
+
+.pay-toggle { display: flex; gap: 8px; }
+.pay-opt { flex: 1; padding: 8px; border: 1.5px solid #ddd; border-radius: 8px; text-align: center; cursor: pointer; font-size: 13px; color: #888; transition: all 0.12s; background: #fff; }
+.pay-opt.selected { border-color: #06C755; color: #06C755; background: #F0FFF4; font-weight: 500; }
+.pay-opt .pay-icon { font-size: 16px; margin-right: 4px; }
+
+.memo-input { width: 100%; padding: 8px 12px; border: 0.5px solid #ccc; border-radius: 8px; font-size: 13px; color: #1a1a1a; background: #fff; resize: none; height: 60px; }
+
+.submit-btn { width: 100%; padding: 13px; background: #06C755; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 500; cursor: pointer; margin-top: 4px; }
+.submit-btn:active { opacity: 0.85; }
+
+.income-type-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+.income-tile { border-radius: 10px; padding: 10px 6px; text-align: center; cursor: pointer; border: 1.5px solid transparent; transition: all 0.12s; }
+.income-tile .it-icon { font-size: 22px; display: block; margin-bottom: 3px; }
+.income-tile .it-name { font-size: 11px; color: #888; }
+.income-tile.selected { border-color: #06C755; }
+.income-tile.selected .it-name { color: #06C755; font-weight: 500; }
+.it-salary { background: #E8F4FF; }
+.it-invest { background: #F0FFF4; }
+.it-sub    { background: #FFF0F8; }
+
+.list-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: #fff; border-radius: 10px; margin-bottom: 6px; border: 0.5px solid #e0e0e0; }
+.li-badge { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.li-info { flex: 1; min-width: 0; }
+.li-cat { font-size: 13px; font-weight: 500; color: #1a1a1a; }
+.li-sub { font-size: 11px; color: #aaa; }
+.li-amount { font-size: 14px; font-weight: 500; font-family: monospace; }
+.li-amount.expense { color: #D83A3A; }
+.li-amount.income { color: #06C755; }
+
+.empty-state { text-align: center; padding: 40px 20px; color: #aaa; font-size: 13px; }
+.empty-icon { font-size: 40px; display: block; margin-bottom: 10px; }
+
+.sub-section { margin-bottom: 16px; }
+.sub-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.sub-badge { font-size: 10px; padding: 2px 8px; border-radius: 10px; font-weight: 500; }
+.sub-badge.expense-badge { background: #FFE8E8; color: #D83A3A; }
+.sub-badge.income-badge { background: #E8FFF0; color: #06C755; }
+.sub-badge.invest-badge { background: #E8F0FF; color: #3A5BD8; }
+
+.chart-bar-wrap { margin-bottom: 14px; }
+.chart-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.chart-cat-label { font-size: 11px; color: #888; width: 48px; text-align: right; flex-shrink: 0; }
+.chart-bar-bg { flex: 1; height: 14px; background: #f0f0f0; border-radius: 7px; overflow: hidden; }
+.chart-bar-fill { height: 100%; border-radius: 7px; transition: width 0.4s ease; }
+.chart-val { font-size: 11px; color: #aaa; font-family: monospace; width: 52px; text-align: right; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="header">
+    <div class="header-top">
+      <span class="header-title">💚 家計簿</span>
+      <div class="month-nav">
+        <button class="month-btn" onclick="changeMonth(-1)">‹</button>
+        <span class="month-label" id="monthLabel">2026年6月</span>
+        <button class="month-btn" onclick="changeMonth(1)">›</button>
+      </div>
+    </div>
+    <div class="summary-row">
+      <div class="sum-card">
+        <div class="sum-label">収入</div>
+        <div class="sum-value pos" id="summaryIncome">¥0</div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-label">支出</div>
+        <div class="sum-value neg" id="summaryExpense">¥0</div>
+      </div>
+      <div class="sum-card">
+        <div class="sum-label">収支</div>
+        <div class="sum-value" id="summaryBalance">¥0</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('expense')">💸 支出</div>
+    <div class="tab" onclick="switchTab('income')">💰 収入</div>
+    <div class="tab" onclick="switchTab('history')">📋 履歴</div>
+    <div class="tab" onclick="switchTab('chart')">📊 分析</div>
+  </div>
+
+  <div id="tab-expense" class="panel active">
+    <div class="section-title">カテゴリ</div>
+    <div class="cat-grid">
+      <div class="cat-tile ct-transport selected" onclick="selectCat(this,'交通費')">
+        <span class="cat-icon">🚃</span><span class="cat-name">交通費</span>
+      </div>
+      <div class="cat-tile ct-social" onclick="selectCat(this,'交際費')">
+        <span class="cat-icon">🥂</span><span class="cat-name">交際費</span>
+      </div>
+      <div class="cat-tile ct-fun" onclick="selectCat(this,'娯楽費')">
+        <span class="cat-icon">🎮</span><span class="cat-name">娯楽費</span>
+      </div>
+      <div class="cat-tile ct-food" onclick="selectCat(this,'食費')">
+        <span class="cat-icon">🍜</span><span class="cat-name">食費</span>
+      </div>
+      <div class="cat-tile ct-essential" onclick="selectCat(this,'必要経費')">
+        <span class="cat-icon">🧾</span><span class="cat-name">必要経費</span>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field-label">金額</div>
+      <div class="amount-wrap">
+        <span class="yen-sign">¥</span>
+        <input type="number" id="expenseAmount" placeholder="0" inputmode="numeric" />
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field-label">支払い方法</div>
+      <div class="pay-toggle">
+        <div class="pay-opt selected" onclick="selectPay(this,'現金')">
+          <span class="pay-icon">💴</span>現金
+        </div>
+        <div class="pay-opt" onclick="selectPay(this,'タッチ決済')">
+          <span class="pay-icon">📲</span>タッチ決済
+        </div>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field-label">メモ（任意）</div>
+      <textarea class="memo-input" id="expenseMemo" placeholder="例：ランチ代、定期券..."></textarea>
+    </div>
+
+    <button class="submit-btn" onclick="addExpense()">支出を記録する</button>
+  </div>
+
+  <div id="tab-income" class="panel">
+    <div class="section-title">種別</div>
+    <div class="income-type-grid">
+      <div class="income-tile it-salary selected" onclick="selectIncomeType(this,'給料')">
+        <span class="it-icon">💼</span><span class="it-name">給料</span>
+      </div>
+      <div class="income-tile it-invest" onclick="selectIncomeType(this,'投資')">
+        <span class="it-icon">📈</span><span class="it-name">投資</span>
+      </div>
+      <div class="income-tile it-sub" onclick="selectIncomeType(this,'サブスク')">
+        <span class="it-icon">🔄</span><span class="it-name">サブスク</span>
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field-label">金額</div>
+      <div class="amount-wrap">
+        <span class="yen-sign">¥</span>
+        <input type="number" id="incomeAmount" placeholder="0" inputmode="numeric" />
+      </div>
+    </div>
+
+    <div class="field-row">
+      <div class="field-label">メモ（任意）</div>
+      <textarea class="memo-input" id="incomeMemo" placeholder="例：6月分給与、配当金..."></textarea>
+    </div>
+
+    <button class="submit-btn" onclick="addIncome()">収入を記録する</button>
+  </div>
+
+  <div id="tab-history" class="panel">
+    <div id="historyList"></div>
+  </div>
+
+  <div id="tab-chart" class="panel">
+    <div id="chartContent"></div>
+  </div>
+</div>
+
+<script>
+let records = [];
+let currentMonth = new Date(2026, 5, 1);
+let selectedCat = '交通費';
+let selectedPay = '現金';
+let selectedIncomeType = '給料';
+
+const catColors = { '交通費':'#E8F4FF','交際費':'#FFF0E8','娯楽費':'#F0E8FF','食費':'#E8FFE8','必要経費':'#FFFAE8' };
+const catIcons  = { '交通費':'🚃','交際費':'🥂','娯楽費':'🎮','食費':'🍜','必要経費':'🧾' };
+const incomeIcons = { '給料':'💼','投資':'📈','サブスク':'🔄' };
+const months = ['1月','2月','3月','4月','5月','6月','7月','8月','9月','10月','11月','12月'];
+
+function fmt(n){ return '¥' + Math.round(n).toLocaleString('ja-JP'); }
+function updateMonth(){ document.getElementById('monthLabel').textContent = currentMonth.getFullYear()+'年'+months[currentMonth.getMonth()]; }
+function changeMonth(d){ currentMonth.setMonth(currentMonth.getMonth()+d); updateMonth(); updateSummary(); renderHistory(); renderChart(); }
+
+function currentRecords(){
+  return records.filter(r => {
+    const d = new Date(r.date);
+    return d.getFullYear()===currentMonth.getFullYear() && d.getMonth()===currentMonth.getMonth();
+  });
+}
+
+function updateSummary(){
+  const recs = currentRecords();
+  const income = recs.filter(r=>r.kind!=='expense').reduce((a,r)=>a+r.amount,0);
+  const expense = recs.filter(r=>r.kind==='expense').reduce((a,r)=>a+r.amount,0);
+  const bal = income - expense;
+  document.getElementById('summaryIncome').textContent = fmt(income);
+  document.getElementById('summaryExpense').textContent = fmt(expense);
+  const balEl = document.getElementById('summaryBalance');
+  balEl.textContent = fmt(bal);
+  balEl.style.color = bal >= 0 ? '#D6FFE8' : '#FFD6D6';
+}
+
+function switchTab(t){
+  document.querySelectorAll('.tab').forEach((el,i)=>{ el.classList.toggle('active', ['expense','income','history','chart'][i]===t); });
+  document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
+  document.getElementById('tab-'+t).classList.add('active');
+  if(t==='history') renderHistory();
+  if(t==='chart') renderChart();
+}
+
+function selectCat(el, cat){ document.querySelectorAll('.cat-tile').forEach(t=>t.classList.remove('selected')); el.classList.add('selected'); selectedCat=cat; }
+function selectPay(el, pay){ document.querySelectorAll('.pay-opt').forEach(t=>t.classList.remove('selected')); el.classList.add('selected'); selectedPay=pay; }
+function selectIncomeType(el, type){ document.querySelectorAll('.income-tile').forEach(t=>t.classList.remove('selected')); el.classList.add('selected'); selectedIncomeType=type; }
+
+function addExpense(){
+  const amt = parseInt(document.getElementById('expenseAmount').value)||0;
+  if(!amt){ alert('金額を入力してください'); return; }
+  const memo = document.getElementById('expenseMemo').value;
+  records.unshift({ kind:'expense', cat:selectedCat, amount:amt, pay:selectedPay, memo, date:new Date().toISOString() });
+  document.getElementById('expenseAmount').value='';
+  document.getElementById('expenseMemo').value='';
+  updateSummary();
+  switchTab('history');
+}
+
+function addIncome(){
+  const amt = parseInt(document.getElementById('incomeAmount').value)||0;
+  if(!amt){ alert('金額を入力してください'); return; }
+  const memo = document.getElementById('incomeMemo').value;
+  records.unshift({ kind:selectedIncomeType, cat:selectedIncomeType, amount:amt, memo, date:new Date().toISOString() });
+  document.getElementById('incomeAmount').value='';
+  document.getElementById('incomeMemo').value='';
+  updateSummary();
+  switchTab('history');
+}
+
+function renderHistory(){
+  const recs = currentRecords();
+  const el = document.getElementById('historyList');
+  if(!recs.length){ el.innerHTML = '<div class="empty-state"><span class="empty-icon">📭</span>まだ記録がありません</div>'; return; }
+  const sections = [
+    { label:'支出', badge:'expense-badge', items: recs.filter(r=>r.kind==='expense') },
+    { label:'給料', badge:'income-badge', items: recs.filter(r=>r.kind==='給料') },
+    { label:'投資', badge:'invest-badge', items: recs.filter(r=>r.kind==='投資') },
+    { label:'サブスク', badge:'income-badge', items: recs.filter(r=>r.kind==='サブスク') },
+  ].filter(s=>s.items.length);
+  el.innerHTML = sections.map(s=>`
+    <div class="sub-section">
+      <div class="sub-header">
+        <div class="section-title">${s.label}</div>
+        <span class="sub-badge ${s.badge}">${fmt(s.items.reduce((a,r)=>a+r.amount,0))}</span>
+      </div>
+      ${s.items.map(r=>`
+        <div class="list-item">
+          <div class="li-badge" style="background:${catColors[r.cat]||'#F0F0F0'}">${catIcons[r.cat]||incomeIcons[r.cat]||'💰'}</div>
+          <div class="li-info">
+            <div class="li-cat">${r.cat}${r.memo?' · <span style="font-weight:400;font-size:11px;color:#aaa">'+r.memo+'</span>':''}</div>
+            <div class="li-sub">${r.pay||''} · ${new Date(r.date).toLocaleDateString('ja-JP',{month:'short',day:'numeric'})}</div>
+          </div>
+          <div class="li-amount ${r.kind==='expense'?'expense':'income'}">${r.kind==='expense'?'-':'+'}${fmt(r.amount)}</div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+function renderChart(){
+  const recs = currentRecords().filter(r=>r.kind==='expense');
+  const el = document.getElementById('chartContent');
+  if(!recs.length){ el.innerHTML='<div class="empty-state"><span class="empty-icon">📊</span>支出データがありません</div>'; return; }
+  const cats = ['交通費','交際費','娯楽費','食費','必要経費'];
+  const totals = cats.map(c=>({ cat:c, total: recs.filter(r=>r.cat===c).reduce((a,r)=>a+r.amount,0) })).filter(x=>x.total>0).sort((a,b)=>b.total-a.total);
+  const max = totals[0].total;
+  const colors = { '交通費':'#4A90D9','交際費':'#E88540','娯楽費':'#9B6BD8','食費':'#3BAA5E','必要経費':'#D8C044' };
+  el.innerHTML = `<div class="section-title" style="margin-bottom:12px">支出内訳</div>
+    <div class="chart-bar-wrap">${totals.map(x=>`
+      <div class="chart-row">
+        <span class="chart-cat-label">${catIcons[x.cat]} ${x.cat.replace('費','')}</span>
+        <div class="chart-bar-bg"><div class="chart-bar-fill" style="width:${Math.round(x.total/max*100)}%;background:${colors[x.cat]}"></div></div>
+        <span class="chart-val">${fmt(x.total)}</span>
+      </div>`).join('')}
+    </div>`;
+}
+
+updateMonth();
+updateSummary();
+renderHistory();
+</script>
+
+</body>
+</html>
